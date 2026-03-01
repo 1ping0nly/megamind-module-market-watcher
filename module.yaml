@@ -1,0 +1,62 @@
+name: market-watcher
+version: 0.1.0
+description: Stock market updates via Telegram with configurable tickers and daily performance summaries
+
+tags: [finance, stocks, telegram, scheduler]
+
+parameters:
+  - key: stock_tickers
+    label: Stock Tickers
+    type: textarea
+    required: true
+    default: "AAPL,GOOGL,MSFT,TSLA,NVDA"
+    description: "Comma-separated list of stock ticker symbols to track"
+
+  - key: telegram_chat_id
+    label: Telegram Chat ID
+    type: text
+    required: true
+    default: "8230530267"
+    description: "Telegram chat ID for receiving market updates"
+
+agent:
+  systemPrompt: prompts/system.md
+  model: claude-sonnet-4-20250514
+  maxTurns: 15
+  maxCostUsd: 0.50
+  mcpServers: [financial-data, notifications, memory]
+
+  session:
+    persistence: true
+    maxHistory: 10
+
+skills:
+  - name: market-update
+    description: Generate daily stock market summary with price changes and volume data
+    prompt: prompts/skills/market-update.md
+    triggers:
+      - type: cron
+        expression: "0 23 * * *"  # 6PM EST daily (assuming UTC server)
+      - type: manual
+
+  - name: market-analysis
+    description: Provide detailed analysis of current market conditions and individual stock performance
+    prompt: prompts/skills/market-analysis.md
+    triggers:
+      - type: manual
+      - type: chat
+
+capabilities:
+  - skill: market-analysis
+    visibility: tenant
+    inputSchema:
+      type: object
+      properties:
+        ticker:
+          type: string
+          description: "Stock ticker symbol to analyze (optional)"
+
+notifications:
+  events: [failed]
+  telegram:
+    chatId: "{{telegram_chat_id}}"
